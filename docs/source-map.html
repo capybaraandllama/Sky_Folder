@@ -1,0 +1,617 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fold — source map</title>
+<style>
+  :root {
+    --bg: #ece6da;
+    --panel: #fbf9f4;
+    --card: #fffdf8;
+    --card-2: #f5f0e6;
+    --ink: #26231e;
+    --muted: #746c5f;
+    --faint: #9a9182;
+    --line: rgba(43, 38, 30, 0.13);
+    --line-strong: rgba(43, 38, 30, 0.26);
+    --accent: #c8502f;
+    --accent-ink: #9c3b1f;
+    --accent-soft: #f8e6dc;
+    --blue: #2f6b94;
+    --blue-soft: #e5eef4;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #151412;
+      --panel: #1e1c19;
+      --card: #24221e;
+      --card-2: #2b2722;
+      --ink: #f2ede2;
+      --muted: #b0a797;
+      --faint: #837a6c;
+      --line: rgba(255, 248, 235, 0.14);
+      --line-strong: rgba(255, 248, 235, 0.28);
+      --accent: #f0835f;
+      --accent-ink: #ffb29d;
+      --accent-soft: #3a241c;
+      --blue: #7db6d8;
+      --blue-soft: #1e2c34;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--bg); }
+  body {
+    margin: 0;
+    color: var(--ink);
+    font-family: var(--sans);
+    line-height: 1.6;
+    background:
+      radial-gradient(1100px 560px at 12% -8%, rgba(255, 252, 244, 0.7), transparent 60%),
+      radial-gradient(900px 520px at 105% 4%, rgba(226, 233, 229, 0.5), transparent 55%),
+      var(--bg);
+    -webkit-font-smoothing: antialiased;
+  }
+  @media (prefers-color-scheme: dark) {
+    body { background: radial-gradient(1000px 500px at 12% -8%, #24211c, transparent 60%), var(--bg); }
+  }
+  a { color: var(--accent-ink); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .page { max-width: 1220px; margin: 0 auto; padding: 46px 24px 76px; }
+  .topline {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    margin-bottom: 38px;
+  }
+  .wordmark { display: flex; align-items: center; gap: 10px; font-family: var(--serif); font-size: 21px; font-weight: 600; }
+  .mark {
+    width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center;
+    color: var(--accent); background: var(--card); border: 1px solid var(--line);
+    box-shadow: 0 4px 14px rgba(40, 30, 15, 0.07);
+  }
+  .mark svg { width: 21px; height: 21px; }
+  .backlink { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 5px 11px; }
+  .backlink:hover { background: var(--card); text-decoration: none; color: var(--ink); }
+  .kicker {
+    font-size: 10px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase;
+    color: var(--accent); margin: 0 0 12px;
+  }
+  h1 {
+    margin: 0 0 18px; font-family: var(--serif); font-weight: 600;
+    font-size: clamp(40px, 5.4vw, 58px); letter-spacing: -0.025em; line-height: 1.02;
+  }
+  .lede { margin: 0; max-width: 790px; font-size: 16.5px; line-height: 1.72; color: var(--muted); }
+  .lede strong { color: var(--ink); font-weight: 600; }
+  .stats { display: flex; flex-wrap: wrap; gap: 8px; margin: 26px 0 40px; }
+  .stat {
+    display: flex; align-items: baseline; gap: 7px; padding: 7px 12px;
+    border: 1px solid var(--line); border-radius: 999px; background: var(--card);
+    font-size: 11.5px; color: var(--muted);
+  }
+  .stat strong { font-size: 12.5px; color: var(--ink); font-weight: 600; }
+  figure {
+    margin: 0 0 34px; padding: 18px 20px 16px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 20px;
+    box-shadow: 0 14px 44px rgba(50, 40, 25, 0.06);
+  }
+  .fig-scroll { overflow-x: auto; padding-bottom: 2px; }
+  svg.map { display: block; width: 100%; height: auto; min-width: 980px; }
+  figcaption { margin: 10px 4px 0; font-size: 13px; line-height: 1.6; color: var(--muted); }
+  figcaption strong { color: var(--ink); font-weight: 600; }
+  svg.map text { font-family: var(--sans); }
+  svg.map .file { font-family: var(--mono); font-size: 15px; font-weight: 600; fill: var(--ink); letter-spacing: -0.02em; }
+  svg.map .role { font-size: 10.8px; fill: var(--muted); }
+  svg.map .meta { font-size: 9.2px; fill: var(--faint); letter-spacing: 0.06em; text-anchor: end; }
+  svg.map .k { font-size: 9px; font-weight: 700; letter-spacing: 0.16em; fill: var(--faint); }
+  svg.map .k.a { fill: var(--accent); }
+  svg.map .el { font-size: 9.8px; fill: var(--muted); paint-order: stroke; stroke: var(--panel); stroke-width: 3.5px; stroke-linejoin: round; }
+  svg.map .el.a { fill: var(--accent-ink); }
+  svg.map .el.b { fill: var(--blue); }
+  svg.map .mini { font-size: 9.4px; fill: var(--faint); }
+  svg.map .card { fill: var(--card); stroke: var(--line); stroke-width: 1; }
+  svg.map .card.state { stroke: var(--line-strong); }
+  svg.map .card.accent { fill: var(--accent-soft); stroke: var(--accent); stroke-opacity: 0.45; }
+  svg.map .card.dashed { fill: var(--card-2); stroke: var(--line-strong); stroke-dasharray: 5 5; }
+  svg.map .card.blue { fill: var(--blue-soft); stroke: var(--blue); stroke-opacity: 0.45; }
+  svg.map .edge { stroke: var(--faint); stroke-width: 1.2; fill: none; }
+  svg.map .edge.a { stroke: var(--accent); stroke-width: 1.5; }
+  svg.map .edge.b { stroke: var(--blue); stroke-dasharray: 4 5; }
+  svg.map .edge.d { stroke: var(--faint); stroke-dasharray: 4 5; }
+  svg.map .rule { stroke: var(--line); stroke-width: 1; }
+  svg.map .dot { fill: var(--accent); }
+  svg.map .dot.blue { fill: var(--blue); }
+  svg.map .sheet { fill: var(--card); stroke: var(--line-strong); stroke-width: 1; }
+  svg.map .foldside { fill: var(--accent); opacity: 0.16; }
+  svg.map .layer { fill: var(--card); stroke: var(--line-strong); stroke-width: 1; }
+  svg.map .layer.on { fill: var(--accent-soft); stroke: var(--accent); stroke-opacity: 1; }
+  .table-wrap { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 6px 4px; margin-bottom: 30px; }
+  table { border-collapse: collapse; width: 100%; min-width: 720px; font-size: 12.5px; }
+  th {
+    text-align: left; font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase;
+    color: var(--faint); font-weight: 700; padding: 13px 16px 9px; border-bottom: 1px solid var(--line);
+  }
+  td { padding: 11px 16px; border-bottom: 1px solid var(--line); vertical-align: top; color: var(--muted); line-height: 1.5; }
+  tr:last-child td { border-bottom: none; }
+  td:first-child { color: var(--ink); font-weight: 500; width: 26%; }
+  td.file-cell { color: var(--ink); }
+  code {
+    font-family: var(--mono); font-size: 0.92em; color: var(--ink);
+    background: var(--card-2); border: 1px solid var(--line); border-radius: 5px;
+    padding: 1px 5px; white-space: nowrap;
+  }
+  .footer {
+    margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--line);
+    display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap;
+    font-size: 10.5px; color: var(--faint); letter-spacing: 0.02em;
+  }
+  @media (max-width: 700px) {
+    .page { padding: 28px 14px 50px; }
+    .topline { margin-bottom: 26px; }
+    .stats { margin-bottom: 28px; }
+    figure { padding: 12px; }
+    svg.map { min-width: 900px; }
+  }
+</style>
+</head>
+<body>
+<main class="page">
+  <div class="topline">
+    <div class="wordmark">
+      <span class="mark" aria-hidden="true">
+        <svg viewBox="0 0 40 40" fill="none"><path d="M4 20.5 36 6 24.5 35.5 18 23.8 4 20.5Z" fill="currentColor"/><path d="M18 23.8 36 6 20.2 26.5 24.5 35.5 18 23.8Z" fill="#fff" opacity=".35"/></svg>
+      </span>
+      Fold
+    </div>
+    <a class="backlink" href="../index.html">Open the studio →</a>
+  </div>
+
+  <p class="kicker">Source map</p>
+  <h1>How Fold is built</h1>
+  <p class="lede">
+    A static paper-folding studio: <strong>one state tree</strong>, <strong>one pure fold engine</strong>,
+    and three projections of the same faces — the flat diagram, the 3D scene, and the PDF.
+    This is the shortest path through the source.
+  </p>
+  <div class="stats">
+    <span class="stat"><strong>6,015</strong> total lines</span>
+    <span class="stat"><strong>9</strong> app files</span>
+    <span class="stat"><strong>2</strong> vendored libraries</span>
+    <span class="stat"><strong>0</strong> build steps</span>
+  </div>
+
+  <!-- ============================================================ -->
+  <figure>
+    <div class="fig-scroll">
+      <svg class="map" viewBox="0 0 1160 700" role="img" aria-label="Module map: index.html and styles.css load app.js; app.js is the stateful hub that imports models.js, geometry.js, paint.js, flatview.js, view3d.js, and export.js; view3d uses vendored three.js and export uses vendored jsPDF; localStorage persists app state.">
+        <defs>
+          <marker id="f1-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="var(--faint)"/></marker>
+          <marker id="f1-arrow-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="var(--accent)"/></marker>
+        </defs>
+
+        <text class="k" x="24" y="54">SHELL</text>
+        <text class="k" x="24" y="146">STATE</text>
+        <text class="k" x="24" y="316">ENGINE</text>
+        <text class="k" x="24" y="496">PROJECTIONS</text>
+        <text class="k" x="24" y="648">VENDOR</text>
+
+        <!-- shell -->
+        <rect class="card" x="120" y="28" width="300" height="58" rx="12"/>
+        <text class="file" x="136" y="52">index.html</text>
+        <text class="role" x="136" y="71">DOM · import map · 199 lines</text>
+        <rect class="card" x="470" y="28" width="260" height="58" rx="12"/>
+        <text class="file" x="486" y="52">styles.css</text>
+        <text class="role" x="486" y="71">layout + theme · 1,003 lines</text>
+        <line class="edge" x1="420" y1="57" x2="468" y2="57" marker-end="url(#f1-arrow)"/>
+        <text class="el" x="444" y="48" text-anchor="middle">links</text>
+
+        <rect class="card" x="860" y="28" width="276" height="58" rx="12"/>
+        <line class="edge" x1="878" y1="48" x2="912" y2="48" marker-end="url(#f1-arrow)"/>
+        <text class="el" x="922" y="51">imports · creates</text>
+        <line class="edge d" x1="878" y1="68" x2="912" y2="68"/>
+        <text class="el" x="922" y="71">persistence / external</text>
+
+        <path class="edge" d="M270 86 V116 H540 V148" marker-end="url(#f1-arrow)"/>
+        <text class="el" x="410" y="109" text-anchor="middle">loads app.js</text>
+
+        <!-- state -->
+        <rect class="card state" x="430" y="150" width="340" height="118" rx="14"/>
+        <text class="file" x="446" y="180">app.js</text>
+        <text class="role" x="446" y="202">state · step index · step history</text>
+        <text class="role" x="446" y="220">builds the model, wires every view</text>
+        <text class="meta" x="754" y="254">1,375 LINES</text>
+
+        <rect class="card dashed" x="850" y="172" width="240" height="76" rx="12"/>
+        <text class="file" x="866" y="196">localStorage</text>
+        <text class="role" x="866" y="215">fold-studio-v1</text>
+        <text class="role" x="866" y="231">steps + paint PNG</text>
+        <line class="edge d" x1="776" y1="211" x2="846" y2="211" marker-start="url(#f1-arrow)" marker-end="url(#f1-arrow)"/>
+        <text class="el" x="811" y="202" text-anchor="middle">save / restore</text>
+
+        <!-- engine -->
+        <rect class="card accent" x="430" y="320" width="350" height="118" rx="14"/>
+        <text class="file" x="446" y="350">geometry.js</text>
+        <text class="role" x="446" y="372">pure fold engine — no DOM, no state</text>
+        <text class="role" x="446" y="390">buildModel · angles · splits · senses</text>
+        <text class="meta" x="764" y="428">525 LINES</text>
+
+        <rect class="card" x="100" y="320" width="270" height="100" rx="14"/>
+        <text class="file" x="116" y="350">models.js</text>
+        <text class="role" x="116" y="371">paper + sample steps + pose</text>
+        <text class="meta" x="354" y="406">154 LINES</text>
+
+        <line class="edge a" x1="510" y1="272" x2="510" y2="316" marker-end="url(#f1-arrow-a)"/>
+        <text class="el a" x="500" y="296" text-anchor="end">steps, paper, step</text>
+        <line class="edge a" x1="700" y1="316" x2="700" y2="272" marker-end="url(#f1-arrow-a)"/>
+        <text class="el a" x="712" y="291">faces, snapshots,</text>
+        <text class="el a" x="712" y="304">angles, splits</text>
+
+        <path class="edge" d="M430 260 H390 V306 H350 V318" marker-end="url(#f1-arrow)"/>
+        <text class="el" x="392" y="298" text-anchor="end">loads sample</text>
+
+        <!-- app bus to projections -->
+        <path class="edge" d="M430 230 H402 V474 H995"/>
+        <line class="edge" x1="195" y1="474" x2="402" y2="474"/>
+        <line class="edge" x1="195" y1="474" x2="195" y2="498" marker-end="url(#f1-arrow)"/>
+        <line class="edge" x1="465" y1="474" x2="465" y2="498" marker-end="url(#f1-arrow)"/>
+        <line class="edge" x1="730" y1="474" x2="730" y2="498" marker-end="url(#f1-arrow)"/>
+        <line class="edge" x1="995" y1="474" x2="995" y2="498" marker-end="url(#f1-arrow)"/>
+        <text class="el" x="820" y="466" text-anchor="middle">imports · creates</text>
+
+        <!-- projections -->
+        <rect class="card" x="60" y="500" width="270" height="98" rx="14"/>
+        <text class="file" x="76" y="528">flatview.js</text>
+        <text class="role" x="76" y="548">2D sheet + crease designer</text>
+        <text class="role" x="76" y="564">imports geometry (affine, cross)</text>
+        <text class="meta" x="314" y="588">982 LINES</text>
+
+        <rect class="card" x="350" y="500" width="230" height="98" rx="14"/>
+        <text class="file" x="366" y="528">paint.js</text>
+        <text class="role" x="366" y="548">texture · brush · eraser · undo</text>
+        <text class="meta" x="564" y="588">263 LINES</text>
+
+        <rect class="card" x="600" y="500" width="260" height="98" rx="14"/>
+        <text class="file" x="616" y="528">view3d.js</text>
+        <text class="role" x="616" y="548">3D scene · animation · stills</text>
+        <text class="role" x="616" y="564">imports geometry (DEG)</text>
+        <text class="meta" x="844" y="588">897 LINES</text>
+
+        <rect class="card" x="880" y="500" width="230" height="98" rx="14"/>
+        <text class="file" x="896" y="528">export.js</text>
+        <text class="role" x="896" y="548">A4 PDF booklet</text>
+        <text class="role" x="896" y="564">imports geometry (angles)</text>
+        <text class="meta" x="1094" y="588">460 LINES</text>
+
+        <!-- vendors -->
+        <rect class="card dashed" x="660" y="628" width="160" height="32" rx="8"/>
+        <text class="role" x="674" y="649">three.js r169</text>
+        <line class="edge" x1="730" y1="598" x2="730" y2="626" marker-end="url(#f1-arrow)"/>
+
+        <rect class="card dashed" x="920" y="628" width="150" height="32" rx="8"/>
+        <text class="role" x="934" y="649">jsPDF 2.5.2</text>
+        <line class="edge" x1="995" y1="598" x2="995" y2="626" marker-end="url(#f1-arrow)"/>
+
+        <text class="mini" x="60" y="686">tests/geom-test.html · 110 lines · area and flat-reconstruction checks against geometry.js + models.js</text>
+      </svg>
+    </div>
+    <figcaption>
+      <strong>app.js is the only stateful hub.</strong> It loads the sample from <code>models.js</code>,
+      asks <code>geometry.js</code> for the folded model, and wires the three renderers. The engine is
+      pure; the projections read the same faces. <code>view3d</code> and <code>export</code> are the only
+      modules with external dependencies.
+    </figcaption>
+  </figure>
+
+  <!-- ============================================================ -->
+  <figure>
+    <div class="fig-scroll">
+      <svg class="map" viewBox="0 0 1160 600" role="img" aria-label="Runtime data flow: four editors feed the app state; app.js calls buildModel in geometry.js and receives faces, snapshots, angles and splits; the app drives flatview, view3d and export with the render state; the paint surface supplies one canvas texture to all three; localStorage persists the state.">
+        <defs>
+          <marker id="f2-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="var(--faint)"/></marker>
+          <marker id="f2-arrow-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="var(--accent)"/></marker>
+          <marker id="f2-arrow-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="var(--blue)"/></marker>
+        </defs>
+
+        <!-- author -->
+        <rect class="card" x="40" y="50" width="270" height="300" rx="16"/>
+        <text class="k a" x="58" y="76">AUTHOR</text>
+        <text class="file" x="58" y="100">Four ways in</text>
+        <text class="role" x="58" y="119">same paper, three surfaces + steps</text>
+        <line class="rule" x1="58" y1="134" x2="292" y2="134"/>
+
+        <circle class="dot" cx="62" cy="157" r="3"/>
+        <text class="role" x="76" y="161" fill="var(--ink)">PaintSurface</text>
+        <text class="mini" x="292" y="161" text-anchor="end">paint.js</text>
+        <text class="mini" x="76" y="176">brush · eraser · undo</text>
+
+        <circle class="dot" cx="62" cy="202" r="3"/>
+        <text class="role" x="76" y="206" fill="var(--ink)">Fold designer</text>
+        <text class="mini" x="292" y="206" text-anchor="end">flatview.js</text>
+        <text class="mini" x="76" y="221">drag crease · pick side · layer</text>
+
+        <circle class="dot" cx="62" cy="247" r="3"/>
+        <text class="role" x="76" y="251" fill="var(--ink)">3D crease picker</text>
+        <text class="mini" x="292" y="251" text-anchor="end">view3d.js</text>
+        <text class="mini" x="76" y="266">raycast → paper UV</text>
+
+        <circle class="dot" cx="62" cy="292" r="3"/>
+        <text class="role" x="76" y="296" fill="var(--ink)">Step panel</text>
+        <text class="mini" x="292" y="296" text-anchor="end">app.js</text>
+        <text class="mini" x="76" y="311">prev · next · play · angle</text>
+
+        <!-- state -->
+        <rect class="card state" x="370" y="70" width="300" height="110" rx="14"/>
+        <text class="k a" x="386" y="94">STATE</text>
+        <text class="file" x="386" y="118">app.js</text>
+        <text class="role" x="386" y="138">steps · stepIndex · history</text>
+        <text class="role" x="386" y="154">paint layer · autosave</text>
+        <text class="meta" x="654" y="166">1,375</text>
+
+        <path class="edge" d="M310 160 H366" marker-end="url(#f2-arrow)"/>
+        <text class="el" x="320" y="150" text-anchor="middle">edits</text>
+
+        <rect class="card accent" x="370" y="240" width="300" height="110" rx="14"/>
+        <text class="k a" x="386" y="264">BUILD</text>
+        <text class="file" x="386" y="288">geometry.js</text>
+        <text class="role" x="386" y="308">buildModel → faces + snapshots</text>
+        <text class="role" x="386" y="324">effectiveAngles / effectiveSplits</text>
+        <text class="meta" x="654" y="336">525</text>
+
+        <line class="edge a" x1="450" y1="182" x2="450" y2="236" marker-end="url(#f2-arrow-a)"/>
+        <text class="el a" x="442" y="212" text-anchor="end">steps, paper</text>
+        <line class="edge a" x1="590" y1="236" x2="590" y2="182" marker-end="url(#f2-arrow-a)"/>
+        <text class="el a" x="598" y="212">model, angles</text>
+
+        <!-- localStorage -->
+        <rect class="card dashed" x="40" y="392" width="270" height="58" rx="12"/>
+        <text class="role" x="56" y="414" fill="var(--ink)">localStorage</text>
+        <text class="mini" x="56" y="431">steps + paint PNG</text>
+        <path class="edge d" d="M310 421 H340 V125 H366" marker-end="url(#f2-arrow)"/>
+        <text class="el" x="346" y="372">save / restore</text>
+
+        <!-- projections -->
+        <text class="k" x="770" y="48">PROJECTIONS</text>
+
+        <rect class="card" x="770" y="60" width="310" height="100" rx="14"/>
+        <text class="file" x="786" y="86">flatview.js</text>
+        <text class="role" x="786" y="106">2D sheet · fold diagram</text>
+        <text class="role" x="786" y="122">imports geometry helpers</text>
+        <text class="meta" x="1064" y="148">982</text>
+
+        <rect class="card" x="770" y="190" width="310" height="100" rx="14"/>
+        <text class="file" x="786" y="216">view3d.js</text>
+        <text class="role" x="786" y="236">3D mesh · animation · stills</text>
+        <text class="role" x="786" y="252">three.js · per-face hinges</text>
+        <text class="meta" x="1064" y="278">897</text>
+
+        <rect class="card" x="770" y="320" width="310" height="100" rx="14"/>
+        <text class="file" x="786" y="346">export.js</text>
+        <text class="role" x="786" y="366">A4 booklet · 2D + 3D pages</text>
+        <text class="role" x="786" y="382">PNGs + jsPDF → PDF blob</text>
+        <text class="meta" x="1064" y="408">460</text>
+
+        <path class="edge" d="M670 125 H720 V370"/>
+        <line class="edge" x1="720" y1="125" x2="766" y2="125" marker-end="url(#f2-arrow)"/>
+        <line class="edge" x1="720" y1="240" x2="766" y2="240" marker-end="url(#f2-arrow)"/>
+        <line class="edge" x1="720" y1="370" x2="766" y2="370" marker-end="url(#f2-arrow)"/>
+        <text class="el" x="714" y="292" text-anchor="end">render state</text>
+
+        <!-- paint texture -->
+        <rect class="card blue" x="350" y="430" width="220" height="100" rx="14"/>
+        <text class="k" x="366" y="454" style="fill: var(--blue)">TEXTURE</text>
+        <text class="file" x="366" y="478">paint.js</text>
+        <text class="role" x="366" y="498">one CanvasTexture</text>
+        <text class="role" x="366" y="514">sampled by face UVs</text>
+
+        <path class="edge b" d="M570 480 H740 V240 H766" marker-end="url(#f2-arrow-b)"/>
+        <text class="el b" x="636" y="474" text-anchor="middle">texture to all three</text>
+
+        <text class="mini" x="770" y="446">the PDF bar receives the blob back in app.js</text>
+      </svg>
+    </div>
+    <figcaption>
+      <strong>One edit becomes one model, three projections.</strong> Every authoring surface writes a
+      step into <code>app.js</code>; <code>buildModel</code> cuts and folds the sheet into faces and
+      snapshots; the flat view, the 3D scene, and the PDF all render those same faces with the same
+      painted texture. Persistence and the PDF hand-off are the only paths that leave the loop.
+    </figcaption>
+  </figure>
+
+  <!-- ============================================================ -->
+  <figure>
+    <div class="fig-scroll">
+      <svg class="map" viewBox="0 0 1160 530" role="img" aria-label="Fold engine: a crease line with a side and layer splits the sheet's faces, the moving set is reflected to produce a flat snapshot with UVs and history; display angles, splits and senses produce a per-face rotation product with hinge carrying for the 3D view; the layer filter and both-sides split are marked.">
+        <defs>
+          <marker id="f3-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="var(--faint)"/></marker>
+          <marker id="f3-arrow-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="var(--accent)"/></marker>
+          <marker id="f3-arrow-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="var(--blue)"/></marker>
+        </defs>
+
+        <text class="k a" x="40" y="34">FLAT DESIGN · ONE STEP</text>
+        <text class="k" x="40" y="228">DISPLAY · EVERY FRAME</text>
+
+        <!-- sheet + crease visual -->
+        <rect class="card" x="40" y="50" width="220" height="150" rx="14"/>
+        <text class="role" x="56" y="72" fill="var(--ink)">The sheet</text>
+        <text class="mini" x="56" y="87">UV = paper millimetres</text>
+        <rect class="sheet" x="72" y="100" width="136" height="78" rx="2"/>
+        <rect class="foldside" x="72" y="100" width="58" height="78"/>
+        <line x1="130" y1="100" x2="130" y2="178" stroke="var(--accent)" stroke-width="1.6" stroke-dasharray="4 4"/>
+        <line class="edge" x1="98" y1="160" x2="116" y2="160" marker-end="url(#f3-arrow-a)"/>
+        <text class="mini" x="216" y="172" text-anchor="end">crease a→b</text>
+
+        <path class="edge" d="M260 125 H294" marker-end="url(#f3-arrow)"/>
+        <text class="el" x="277" y="116" text-anchor="middle">step</text>
+
+        <!-- step + split -->
+        <rect class="card" x="300" y="50" width="230" height="150" rx="14"/>
+        <text class="k" x="316" y="72">STEP</text>
+        <text class="role" x="316" y="94" fill="var(--ink)">line · side · layer</text>
+        <text class="mini" x="316" y="111">layer = all / left / right half</text>
+        <text class="mini" x="316" y="126">angle −180…180 · bothSides</text>
+        <text class="mini" x="316" y="146">clipFace(f, +) / clipFace(f, −)</text>
+        <text class="mini" x="316" y="161">→ every face keeps its UVs</text>
+
+        <path class="edge" d="M530 125 H564" marker-end="url(#f3-arrow)"/>
+        <text class="el" x="547" y="116" text-anchor="middle">moving set</text>
+
+        <!-- reflect -->
+        <rect class="card" x="570" y="50" width="250" height="150" rx="14"/>
+        <text class="k" x="586" y="72">REFLECT</text>
+        <text class="role" x="586" y="94" fill="var(--ink)">side + layer → flap</text>
+        <text class="mini" x="586" y="111">reflect about the crease</text>
+        <text class="mini" x="586" y="126">history += fold</text>
+        <text class="mini" x="586" y="141">xform = reflect ∘ xform</text>
+        <text class="mini" x="586" y="161">design: every fold at 180°</text>
+
+        <path class="edge" d="M820 125 H854" marker-end="url(#f3-arrow)"/>
+        <text class="el" x="837" y="116" text-anchor="middle">snapshot</text>
+
+        <!-- snapshot -->
+        <rect class="card" x="860" y="50" width="260" height="150" rx="14"/>
+        <text class="k" x="876" y="72">FLAT STATE</text>
+        <text class="role" x="876" y="94" fill="var(--ink)">faces[k]</text>
+        <text class="mini" x="876" y="112">UV polygon · flat polygon</text>
+        <text class="mini" x="876" y="127">history[] · 2D affine</text>
+        <text class="mini" x="876" y="147">one snapshot per step</text>
+        <text class="mini" x="876" y="162">→ 2D diagram, fold designer</text>
+
+        <line class="edge" x1="990" y1="200" x2="990" y2="238" marker-end="url(#f3-arrow)"/>
+
+        <!-- display state -->
+        <rect class="card" x="860" y="244" width="260" height="120" rx="14"/>
+        <text class="k" x="876" y="266">DISPLAY</text>
+        <text class="role" x="876" y="288" fill="var(--ink)">angles + splits + senses</text>
+        <text class="mini" x="876" y="306">effectiveAngles · effectiveSplits</text>
+        <text class="mini" x="876" y="321">computeSenses (stable up)</text>
+        <text class="mini" x="876" y="341">open steps override one fold</text>
+
+        <line class="edge a" x1="860" y1="304" x2="826" y2="304" marker-end="url(#f3-arrow-a)"/>
+
+        <!-- per face matrix -->
+        <rect class="card accent" x="570" y="244" width="250" height="120" rx="14"/>
+        <text class="k a" x="586" y="266">PER FACE</text>
+        <text class="role" x="586" y="288">∏ rotations about hinges</text>
+        <text class="mini" x="586" y="306">C = M·D⁻¹ carries an opened hinge</text>
+        <text class="mini" x="586" y="321">bothSides: ± θ/2</text>
+        <text class="mini" x="586" y="336">layer: which half moves</text>
+        <text class="mini" x="586" y="352">→ vertices + crease lines</text>
+
+        <line class="edge a" x1="570" y1="304" x2="536" y2="304" marker-end="url(#f3-arrow-a)"/>
+
+        <!-- views -->
+        <rect class="card" x="300" y="244" width="230" height="120" rx="14"/>
+        <text class="k" x="316" y="266">PROJECT</text>
+        <text class="role" x="316" y="288">2D xform → diagram</text>
+        <text class="mini" x="316" y="306">3D mesh + crease lines</text>
+        <text class="mini" x="316" y="321">stills → PDF pages</text>
+        <text class="mini" x="316" y="341">one texture via UVs</text>
+
+        <!-- paint texture -->
+        <rect class="card blue" x="40" y="244" width="220" height="120" rx="14"/>
+        <text class="k" x="56" y="266" style="fill: var(--blue)">TEXTURE</text>
+        <text class="role" x="56" y="288" fill="var(--ink)">paint.js</text>
+        <text class="mini" x="56" y="306">base + stroke layer</text>
+        <text class="mini" x="56" y="321">one composite canvas</text>
+        <text class="mini" x="56" y="341">sampled by face UV</text>
+
+        <path class="edge b" d="M260 304 H296" marker-end="url(#f3-arrow-b)"/>
+
+        <!-- insets -->
+        <line class="rule" x1="40" y1="404" x2="1120" y2="404"/>
+
+        <!-- layer inset -->
+        <rect class="card" x="40" y="422" width="330" height="86" rx="12"/>
+        <rect class="layer" x="58" y="444" width="64" height="40" rx="3"/>
+        <rect class="layer on" x="70" y="434" width="64" height="40" rx="3"/>
+        <text class="mini" x="158" y="452">one crease, two sheet layers</text>
+        <text class="mini" x="158" y="468">Layer = right half moves the top wing;</text>
+        <text class="mini" x="158" y="483">left half moves the wing underneath.</text>
+
+        <!-- both sides inset -->
+        <rect class="card" x="400" y="422" width="330" height="86" rx="12"/>
+        <line x1="498" y1="438" x2="498" y2="490" stroke="var(--accent)" stroke-width="1.4"/>
+        <line x1="498" y1="476" x2="468" y2="444" stroke="var(--accent)" stroke-width="1.4"/>
+        <line x1="498" y1="476" x2="528" y2="444" stroke="var(--accent)" stroke-width="1.4"/>
+        <text class="mini" x="568" y="452">bothSides: the step angle is shared</text>
+        <text class="mini" x="568" y="468">equally, +θ/2 on one side and</text>
+        <text class="mini" x="568" y="483">−θ/2 on the other.</text>
+
+        <!-- formula inset -->
+        <rect class="card" x="760" y="422" width="360" height="86" rx="12"/>
+        <text class="mini" x="778" y="447">At 180° the rotation product reproduces</text>
+        <text class="mini" x="778" y="463">the flat design exactly; open steps only</text>
+        <text class="mini" x="778" y="479">change the display, never the crease pattern.</text>
+        <text class="mini" x="778" y="494" style="fill: var(--faint)">The flat view and the PDF’s 2D pages use the snapshots.</text>
+      </svg>
+    </div>
+    <figcaption>
+      <strong>A crease is applied once to faces; every view is a transform of those faces.</strong>
+      <code>buildModel</code> cuts the sheet along each line, reflects the moving set selected by side
+      and layer, and snapshots the resulting flat state. The 3D view is a per-face product of rotations
+      about the hinges, with senses fixing “up”, splits sharing an angle between both sides, and
+      <code>C = M·D⁻¹</code> carrying hinges past opened folds. The painted texture is sampled through
+      the same UVs, so it follows every face into every projection.
+    </figcaption>
+  </figure>
+
+  <!-- ============================================================ -->
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>I want to change…</th><th>Start at</th><th>What happens</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>the fold math</td>
+          <td class="file-cell"><code>src/geometry.js</code> · <code>buildModel</code>, <code>effectiveAngles</code>, <code>effectiveSplits</code>, <code>computeSenses</code></td>
+          <td>faces are clipped and reflected; snapshots, fold senses, and display transforms come out.</td>
+        </tr>
+        <tr>
+          <td>state and steps</td>
+          <td class="file-cell"><code>src/app.js</code> · <code>rebuild</code>, <code>selectStep</code>, <code>onCommitFold</code></td>
+          <td>the single state tree; autosave, step history, and the bridge to the views.</td>
+        </tr>
+        <tr>
+          <td>2D drawing / designer</td>
+          <td class="file-cell"><code>src/flatview.js</code> · <code>render</code>, <code>_drawFoldLines</code>, <code>renderExport*</code></td>
+          <td>paint canvas, flat diagram, pointer-to-crease flow, PDF diagrams.</td>
+        </tr>
+        <tr>
+          <td>3D scene</td>
+          <td class="file-cell"><code>src/view3d.js</code> · <code>_buildMesh</code>, <code>_faceMatrix</code>, <code>captureSeries</code>, <code>pickUv</code></td>
+          <td>mesh + crease lines, hinge math, layer/split display, PDF stills, 3D crease picking.</td>
+        </tr>
+        <tr>
+          <td>painting</td>
+          <td class="file-cell"><code>src/paint.js</code> · <code>PaintSurface</code></td>
+          <td>base / layer / composite canvases; strokes, eraser, undo, save.</td>
+        </tr>
+        <tr>
+          <td>the PDF</td>
+          <td class="file-cell"><code>src/export.js</code> · <code>exportInstructionsPdf</code>, <code>drawStepPage</code></td>
+          <td>cover + crease pattern + one page per step; flat PNGs and 3D captures into jsPDF.</td>
+        </tr>
+        <tr>
+          <td>the sample model</td>
+          <td class="file-cell"><code>src/models.js</code> · <code>airplaneSample</code></td>
+          <td>paper size, nine steps, pose, start step.</td>
+        </tr>
+        <tr>
+          <td>the numeric checks</td>
+          <td class="file-cell"><code>tests/geom-test.html</code></td>
+          <td>area preservation and flat-state reconstruction; extents per step.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="footer">
+    <span>Fold source map · plain HTML + inline SVG · no runtime</span>
+    <span>6,015 total lines incl. tests + serve.py · line counts from <code>wc -l</code> · 2026-12-24</span>
+  </div>
+</main>
+</body>
+</html>

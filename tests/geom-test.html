@@ -1,0 +1,110 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>geometry test</title></head>
+<body style="font-family:monospace;white-space:pre;padding:12px;font-size:13px;">
+<canvas id="cv1" width="440" height="640" style="border:1px solid #ccc"></canvas>
+<canvas id="cv2" width="440" height="640" style="border:1px solid #ccc"></canvas>
+<div id="out">running…</div>
+<script type="module">
+import { buildModel, effectiveAngles, pointAt, polyArea, faceBounds } from '../src/geometry.js';
+import { airplaneSample } from '../src/models.js';
+
+const sample = airplaneSample();
+const model = buildModel(sample.steps, sample.paper);
+const H = Math.PI;
+const out = {};
+
+out.paperArea = sample.paper.w * sample.paper.h;
+out.totalUVArea = model.totalUVArea;
+out.totalFlatArea = model.totalFlatArea;
+out.faceCount = model.faces.length;
+out.foldCount = model.folds.length;
+out.senses = model.senses;
+out.folds = model.folds.map(f => ({ order: f.order, step: sample.steps[f.stepIndex].id, ax: +f.ax.toFixed(1), ay: +f.ay.toFixed(1), dx: +f.dx.toFixed(3), dy: +f.dy.toFixed(3) }));
+out.snapshots = model.snapshots.map((snap, i) => {
+  const b = snap.map(f => faceBounds(f.pts));
+  return {
+    i,
+    faces: snap.length,
+    minX: +Math.min(...b.map(v => v.minX)).toFixed(1),
+    maxX: +Math.max(...b.map(v => v.maxX)).toFixed(1),
+    minY: +Math.min(...b.map(v => v.minY)).toFixed(1),
+    maxY: +Math.max(...b.map(v => v.maxY)).toFixed(1),
+    area: +snap.reduce((s, f) => s + Math.abs(polyArea(f.pts)), 0).toFixed(2),
+  };
+});
+
+// verify the 3D transform at 180 reproduces the flat design exactly, per vertex
+const flatAngles = model.folds.map(() => H);
+let maxErr = 0;
+let nan = 0;
+for (const f of model.faces) {
+  for (const p of f.pts) {
+    const q = pointAt(p.ux, p.uy, f.history, model, flatAngles);
+    if (!Number.isFinite(q.x + q.y + q.z)) { nan++; continue; }
+    maxErr = Math.max(maxErr, Math.hypot(q.x - p.x, q.y - p.y, q.z));
+  }
+}
+out.flatReproMaxError = maxErr;
+out.nanCount = nan;
+out.states = [];
+for (let k = 0; k < sample.steps.length; k++) {
+  const angles = effectiveAngles(model, sample.steps, k);
+  let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9, minZ = 1e9, maxZ = -1e9;
+  let nan2 = 0;
+  for (const f of model.faces) {
+    for (const p of f.pts) {
+      const q = pointAt(p.ux, p.uy, f.history, model, angles);
+      if (!Number.isFinite(q.x + q.y + q.z)) { nan2++; continue; }
+      minX = Math.min(minX, q.x); maxX = Math.max(maxX, q.x);
+      minY = Math.min(minY, q.y); maxY = Math.max(maxY, q.y);
+      minZ = Math.min(minZ, q.z); maxZ = Math.max(maxZ, q.z);
+    }
+  }
+  out.states.push({ k, angles: angles.map(a => +(a * 180 / Math.PI).toFixed(0)), z: [+minZ.toFixed(1), +maxZ.toFixed(1)], x: [+minX.toFixed(1), +maxX.toFixed(1)], y: [+minY.toFixed(1), +maxY.toFixed(1)], nan: nan2 });
+}
+
+function draw(canvas, view, label) {
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const anglesFinal = effectiveAngles(model, sample.steps, sample.steps.length - 1);
+  const polys = model.faces.map(f => ({
+    history: f.history.length,
+    pts: f.pts.map(p => {
+      const q = pointAt(p.ux, p.uy, f.history, model, anglesFinal);
+      return view === 'top' ? [q.x, q.z] : view === 'side' ? [q.y, -q.z] : [q.x, q.y];
+    }),
+  }));
+  const all = polys.flatMap(p => p.pts);
+  const minX = Math.min(...all.map(p => p[0])), maxX = Math.max(...all.map(p => p[0]));
+  const minY = Math.min(...all.map(p => p[1])), maxY = Math.max(...all.map(p => p[1]));
+  const s = Math.min((canvas.width - 60) / (maxX - minX), ((canvas.height - 60) / (maxY - minY)));
+  const ox = 30 + (canvas.width - 60 - (maxX - minX) * s) / 2 - minX * s;
+  const oy = 30 + (canvas.height - 60 - (maxY - minY) * s) / 2 + maxY * s;
+  polys.sort((a, b) => a.history - b.history);
+  for (const poly of polys) {
+    ctx.beginPath();
+    poly.pts.forEach(([x, y], i) => {
+      const sx = ox + x * s, sy = oy - y * s;
+      if (i) ctx.lineTo(sx, sy); else ctx.moveTo(sx, sy);
+    });
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(150,180,210,0.35)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(30,50,80,0.55)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#333';
+  ctx.font = '14px monospace';
+  ctx.fillText(label, 12, 22);
+}
+draw(document.getElementById('cv1'), 'top', 'top (x,z)');
+draw(document.getElementById('cv2'), 'side', 'side (y,z)');
+
+document.getElementById('out').textContent = JSON.stringify(out, null, 1);
+window.__result = out;
+window.__done = true;
+</script>
+</body>
+</html>

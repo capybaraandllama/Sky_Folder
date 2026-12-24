@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fold — paper planes &amp; origami studio</title>
+  <meta name="description" content="Design folds, paint the flat sheet, and see your paper plane come alive in 3D.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%23fbf8f1'/%3E%3Cpath d='M6 20.5 34 8 24 34l-5.5-10.5L6 20.5Z' fill='%23c8502f'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/three.module.js",
+        "three/addons/": "./vendor/three/addons/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 40 40" fill="none">
+          <path d="M4 20.5 36 6 24.5 35.5 18 23.8 4 20.5Z" fill="currentColor" opacity=".95"/>
+          <path d="M18 23.8 36 6 20.2 26.5 24.5 35.5 18 23.8Z" fill="#fff" opacity=".35"/>
+        </svg>
+      </span>
+      <div class="brand-text">
+        <span class="brand-name">Fold</span>
+        <span class="brand-sub">Paper planes &amp; origami studio</span>
+      </div>
+    </div>
+    <div class="model-name" id="modelName">Simple dart</div>
+    <div class="topbar-actions">
+      <button class="btn export" id="exportPdfBtn" title="Download a PDF of these folding instructions">Export PDF</button>
+      <button class="btn ghost" id="newSheetBtn">New sheet</button>
+      <button class="btn ghost" id="resetSampleBtn">Reset sample</button>
+      <button class="btn icon" id="helpBtn" title="How it works" aria-label="How it works">?</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- ---------------------------------------------------------- -->
+    <section class="panel paper-panel" aria-label="Flat paper workspace">
+      <div class="panel-head">
+        <div class="tabs" role="tablist" aria-label="Flat paper mode">
+          <button class="tab is-active" id="tabPaint" role="tab" aria-selected="true">Paint</button>
+          <button class="tab" id="tabFold" role="tab" aria-selected="false">Fold</button>
+        </div>
+        <span class="panel-meta" id="paperMeta">210 × 297 mm</span>
+      </div>
+
+      <div class="toolbar" id="paintTools">
+        <div class="swatches" id="swatches" aria-label="Colours"></div>
+        <label class="color-pick" title="Custom colour">
+          <input type="color" id="colorInput" value="#1f5f8b">
+          <span></span>
+        </label>
+        <label class="range-field" title="Brush size">
+          <span class="range-label">Size</span>
+          <input type="range" id="sizeRange" min="4" max="64" step="1" value="18">
+          <span class="range-value" id="sizeValue">18</span>
+        </label>
+        <div class="toolbar-spacer"></div>
+        <button class="tool-btn" id="eraserBtn">Eraser</button>
+        <button class="tool-btn" id="mirrorBtn" title="Mirror strokes across the centre line">Mirror</button>
+        <button class="tool-btn" id="paintUndoBtn">Undo</button>
+        <button class="tool-btn" id="clearPaintBtn">Clear</button>
+      </div>
+
+      <div class="toolbar hidden" id="foldTools">
+        <label class="range-field" title="3D angle for the new fold. Positive and negative rotate it in opposite directions; ±180° is fully folded.">
+          <span class="range-label">Fold</span>
+          <input type="range" id="foldAngle" min="-180" max="180" step="5" value="180">
+          <span class="range-value" id="foldAngleValue">180°</span>
+        </label>
+        <label class="check-field">
+          <input type="checkbox" id="creaseOnly">
+          <span>Crease only</span>
+        </label>
+        <label class="check-field" title="Which paper layer the new fold moves">
+          <span class="range-label">Layer</span>
+          <select id="layerSelect" class="mini-select">
+            <option value="all">All layers</option>
+            <option value="right">Right half</option>
+            <option value="left">Left half</option>
+          </select>
+        </label>
+        <div class="toolbar-spacer"></div>
+        <button class="tool-btn" id="foldUndoBtn">Undo</button>
+        <button class="tool-btn" id="removeLastBtn">Remove last</button>
+        <button class="tool-btn" id="clearFoldsBtn">Clear folds</button>
+      </div>
+
+      <div class="canvas-wrap" id="flatWrap">
+        <canvas id="flatCanvas" aria-label="Paper canvas"></canvas>
+        <div class="canvas-hint" id="flatHint">Paint the sheet — your design wraps onto the folds</div>
+      </div>
+    </section>
+
+    <!-- ---------------------------------------------------------- -->
+    <section class="panel stage-panel" aria-label="3D preview">
+      <div class="panel-head">
+        <div class="stage-title">
+          3D preview
+          <span class="pill" id="stagePill">Step 7</span>
+        </div>
+        <div class="stage-actions">
+          <button class="btn tiny" id="pick3dBtn" title="Draw a fold line directly on the 3D model">Pick crease</button>
+          <button class="btn tiny" id="frameBtn" title="Reset the camera">Reset view</button>
+        </div>
+      </div>
+      <div class="stage" id="stage">
+        <canvas id="threeCanvas"></canvas>
+        <div class="stage-caption" id="stageCaption">
+          <span class="stage-caption-kicker">STEP 7</span>
+          <span class="stage-caption-title">Open the wings</span>
+        </div>
+        <div class="stage-tip">Drag to orbit · Scroll to zoom</div>
+        <div class="stage-pick hidden" id="stagePickHint">Click two points on the model</div>
+        <div class="stage-fallback hidden" id="webglFallback">
+          <strong>3D preview unavailable</strong>
+          <span>This browser could not start WebGL. Painting and folding still work.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------------------------------------------------------- -->
+    <aside class="panel steps-panel" aria-label="Folding instructions">
+      <div class="panel-head">
+        <span class="stage-title">Instructions</span>
+        <span class="step-count" id="stepCount">1 / 7</span>
+      </div>
+
+      <div class="step-controls">
+        <button class="btn step-arrow" id="prevBtn" title="Previous step" aria-label="Previous step">←</button>
+        <button class="btn play-btn" id="playBtn">▶&nbsp; Play</button>
+        <button class="btn step-arrow" id="nextBtn" title="Next step" aria-label="Next step">→</button>
+      </div>
+
+      <ol class="step-list" id="stepList"></ol>
+
+      <div class="inspector" id="inspector"></div>
+    </aside>
+  </main>
+
+  <dialog id="helpDialog">
+    <div class="dialog-head">
+      <h2>How Fold works</h2>
+      <button class="btn icon" id="helpClose" aria-label="Close">×</button>
+    </div>
+    <div class="dialog-body">
+      <section>
+        <h3>Paint the flat sheet</h3>
+        <p>Draw on the sheet in the <strong>Paint</strong> tab. Millimetre rulers run along the top and left edges. The design is mapped onto every face of the paper, so it bends and folds with the model. Use <em>Mirror</em> for symmetrical liveries.</p>
+      </section>
+      <section>
+        <h3>Design a fold</h3>
+        <p>Switch to the <strong>Fold</strong> tab, drag a crease on the current flat shape (or use <em>Pick crease</em> on the 3D model to draw it on the folded paper), then click the side that folds over. The side tints show what will move. The 3D fold angle runs from <strong>−180° to 180°</strong>: positive and negative rotate the flap in opposite directions, and ±180° is fully folded. Tick <em>Move both sides oppositely</em> to split the angle between the two sides, or <em>Crease only</em> for a guide line that does not move paper. Use the <strong>Layer</strong> menu to fold only the left or right half of the sheet — that is how the sample folds the two wings one at a time after halving. Each wing is a separate fold step with its own angle.</p>
+      </section>
+      <section>
+        <h3>Step through the folds</h3>
+        <p>The 3D view animates every step. Use the arrows, click a step in the list, or press <kbd>Space</kbd> to play the whole sequence. Select a fold to rename it, edit its note, or open it further in 3D.</p>
+      </section>
+      <section>
+        <h3>Export the instructions</h3>
+        <p>Click <strong>Export PDF</strong> to build an A4 booklet with a cover, a crease-pattern reference, and one page per step showing the flat fold to make and the 3D result. When it is ready, click <em>Save PDF</em> in the bar at the bottom.</p>
+      </section>
+      <section>
+        <h3>Shortcuts</h3>
+        <ul class="shortcuts">
+          <li><kbd>←</kbd><kbd>→</kbd> previous / next step</li>
+          <li><kbd>Space</kbd> play or stop</li>
+          <li><kbd>P</kbd> paint tab · <kbd>F</kbd> fold tab</li>
+          <li><kbd>Esc</kbd> cancel a fold line</li>
+          <li><kbd>Ctrl</kbd>+<kbd>Z</kbd> undo paint or fold edits</li>
+        </ul>
+      </section>
+      <p class="dialog-foot">Your work is saved in this browser automatically.</p>
+    </div>
+  </dialog>
+
+  <div class="pdf-bar hidden" id="pdfBar" role="status" aria-live="polite">
+    <span class="pdf-bar-icon" aria-hidden="true">
+      <svg viewBox="0 0 20 20" fill="none"><path d="M10 2v9m0 0 3.5-3.5M10 11 6.5 7.5M3 13.5v2A1.5 1.5 0 0 0 4.5 17h11a1.5 1.5 0 0 0 1.5-1.5v-2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </span>
+    <span class="pdf-bar-text">
+      <strong>PDF ready</strong>
+      <span id="pdfBarMeta">—</span>
+    </span>
+    <a class="btn export" id="pdfDownload" download>Save PDF</a>
+    <button class="btn icon" id="pdfDismiss" title="Dismiss" aria-label="Dismiss">×</button>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./src/app.js"></script>
+</body>
+</html>
